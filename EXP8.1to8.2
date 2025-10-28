@@ -1,0 +1,169 @@
+Part a:8.1
+Backend (Express.js API):
+
+
+const express = require('express');
+const cors = require('cors');
+const app = express();
+
+app.use(cors());
+
+const products = [
+  { id: 1, name: 'Laptop', price: 55000 },
+  { id: 2, name: 'Smartphone', price: 25000 },
+  { id: 3, name: 'Headphones', price: 3000 },
+  { id: 4, name: 'Smartwatch', price: 7000 }
+];
+
+app.get('/products', (req, res) => {
+  res.json(products);
+});
+
+const PORT = 5000;
+app.listen(PORT, () => console.log(`Express API running on http://localhost:${PORT}`));
+
+
+Frontend (React App):
+
+
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+
+function App() {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    axios.get('http://localhost:5000/products')
+      .then(res => {
+        setProducts(res.data);
+        setLoading(false);
+      })
+      .catch(err => {
+        setError('Failed to fetch products');
+        setLoading(false);
+      });
+  }, []);
+
+  if (loading) return <h2>Loading products...</h2>;
+  if (error) return <h2 style={{ color: 'red' }}>{error}</h2>;
+
+  return (
+    <div style={{ padding: '20px', fontFamily: 'Arial' }}>
+      <h1>Product List</h1>
+      <ul style={{ listStyle: 'none', padding: 0 }}>
+        {products.map(p => (
+          <li key={p.id} style={{ marginBottom: '10px', background: '#f2f2f2', padding: '10px', borderRadius: '8px' }}>
+            <strong>{p.name}</strong> — ₹{p.price}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default App;
+
+
+
+Setup Instructions
+Backend:
+npm init -y
+npm install express cors
+node server.js
+
+
+Frontend:
+npx create-react-app frontend
+cd frontend
+npm install axios
+npm start
+
+
+
+Part b:8.2-
+
+import { createSlice } from '@reduxjs/toolkit';
+
+const cartSlice = createSlice({
+  name: 'cart',
+  initialState: {
+    items: [],
+  },
+  reducers: {
+    addToCart: (state, action) => {
+      const item = state.items.find(i => i.id === action.payload.id);
+      if (item) {
+        item.quantity += 1;
+      } else {
+        state.items.push({ ...action.payload, quantity: 1 });
+      }
+    },
+    removeFromCart: (state, action) => {
+      state.items = state.items.filter(i => i.id !== action.payload);
+    },
+    updateQuantity: (state, action) => {
+      const { id, quantity } = action.payload;
+      const item = state.items.find(i => i.id === id);
+      if (item && quantity > 0) {
+        item.quantity = quantity;
+      }
+    },
+  },
+});
+
+export const { addToCart, removeFromCart, updateQuantity } = cartSlice.actions;
+export default cartSlice.reducer;
+
+
+
+
+
+
+
+part c: 8.3-
+
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
+
+const app = express();
+app.use(cors());
+const server = http.createServer(app);
+
+const io = new Server(server, {
+  cors: { origin: 'http://localhost:3000', methods: ['GET','POST'] }
+});
+
+io.on('connection', (socket) => {
+  console.log('Client connected', socket.id);
+
+  socket.on('join', (name) => {
+    socket.data.name = name || 'Anonymous';
+    io.emit('systemMessage', `${socket.data.name} joined the chat`);
+  });
+
+  socket.on('message', (msg) => {
+    const payload = {
+      id: Date.now() + Math.random().toString(36).slice(2,8),
+      name: socket.data.name || 'Anonymous',
+      text: msg,
+      time: new Date().toISOString()
+    };
+    io.emit('message', payload);
+  });
+
+  socket.on('disconnect', () => {
+    const name = socket.data.name || 'A user';
+    io.emit('systemMessage', `${name} left the chat`);
+    console.log('Client disconnected', socket.id);
+  });
+});
+
+app.get('/', (req, res) => res.send('Socket.io chat server running'));
+
+const PORT = 5000;
+server.listen(PORT, () => console.log(`Server listening on http://localhost:${PORT}`));
+
